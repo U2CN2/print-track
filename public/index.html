@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Print Job Tracker</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:640px;margin:auto;padding:16px;background:#f4f5f7;color:#1c1e21}
+form,li{background:#fff;padding:14px;border-radius:8px;margin:10px 0;list-style:none}
+label{display:block;margin:6px 0}input,select{width:100%;padding:8px;box-sizing:border-box}
+button{padding:8px 14px;margin:6px 6px 0 0;cursor:pointer}ul{padding:0}[hidden]{display:none}#msg{min-height:1.4em;font-weight:600}
+</style>
+</head>
+<body>
+<h1>Print Job Tracker</h1>
+<p id="msg" role="status"></p>
+<section id="auth">
+<form id="login"><h2>Sign in</h2>
+<label>Email<input name="email" type="email" required></label>
+<label>Password<input name="password" type="password" required></label>
+<button>Sign in</button></form>
+<form id="register"><h2>Create account</h2>
+<label>Name<input name="name" required></label>
+<label>Email<input name="email" type="email" required></label>
+<label>Password (8+ characters)<input name="password" type="password" required></label>
+<button>Register</button></form>
+</section>
+<section id="app" hidden>
+<p><span id="who"></span> <button id="logout">Sign out</button></p>
+<form id="printer"><h2>Add a printer</h2>
+<label>Printer name<input name="name" required maxlength="50"></label><button>Add</button></form>
+<form id="job"><h2 id="formTitle">New print job</h2>
+<label>Title<input name="title" required maxlength="100"></label>
+<label>Printer<select name="printer_id" required></select></label>
+<label>Material<input name="material" required maxlength="30"></label>
+<label>Status<select name="status"><option>queued</option><option>printing</option><option>done</option><option>failed</option></select></label>
+<button>Save</button><button type="button" id="cancel">Clear</button></form>
+<ul id="list"></ul>
+</section>
+<script>
+const $ = id => document.getElementById(id);
+let editing = null;
+const say = t => $('msg').textContent = t;
+async function api(url, method = 'GET', body) {
+  try {
+    const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      say(data.error || 'Request failed (' + res.status + ')');
+      if (res.status === 401 && url !== '/api/login') show(null);
+      return null;
+    }
+    if (data.message) say(data.message);
+    return data;
+  } catch { say('Cannot reach the server'); return null; }
+}
+function show(name) {
+  $('auth').hidden = !!name; $('app').hidden = !name;
+  $('who').textContent = name ? 'Signed in as ' + name : '';
+  if (!name) { $('list').replaceChildren(); reset(); }
+}
+function reset() { editing = null; $('job').reset(); $('formTitle').textContent = 'New print job'; }
+function button(label, fn) { const b = document.createElement('button'); b.textContent = label; b.onclick = fn; return b; }
+async function load() {
+  const printers = await api('/api/printers'); if (!printers) return;
+  $('job').elements.printer_id.replaceChildren(...printers.map(p => new Option(p.name, p.id)));
+  const jobs = await api('/api/jobs'); if (!jobs) return;
+  $('list').replaceChildren(...jobs.map(j => {
+    const li = document.createElement('li'), p = document.createElement('div');
+    p.textContent = `${j.title} | ${j.printer} | ${j.material} | ${j.status}`;
+    li.append(p, button('Edit', () => {
+      editing = j.id; $('formTitle').textContent = 'Edit job';
+      for (const k of ['title', 'printer_id', 'material', 'status']) $('job').elements[k].value = j[k];
+    }), button('Delete', async () => { if (await api('/api/jobs/' + j.id, 'DELETE')) { reset(); load(); } }));
+    return li;
+  }));
+}
+function submit(id, fn) { $(id).onsubmit = e => { e.preventDefault(); say(''); fn(Object.fromEntries(new FormData(e.target)), e.target); }; }
+submit('register', async (d, f) => { if (await api('/api/register', 'POST', d)) f.reset(); });
+submit('login', async (d, f) => { const u = await api('/api/login', 'POST', d); if (u) { f.reset(); show(u.name); load(); } });
+submit('printer', async (d, f) => { if (await api('/api/printers', 'POST', d)) { f.reset(); load(); } });
+submit('job', async d => {
+  const ok = await api(editing ? '/api/jobs/' + editing : '/api/jobs', editing ? 'PUT' : 'POST', d);
+  if (ok) { say('Job saved'); reset(); load(); }
+});
+$('cancel').onclick = reset;
+$('logout').onclick = async () => { if (await api('/api/logout', 'POST')) show(null); };
+(async () => { const r = await fetch('/api/me'); if (r.ok) { show((await r.json()).name); load(); } })();
+</script>
+</body>
+</html>
