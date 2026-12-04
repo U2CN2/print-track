@@ -46,6 +46,3 @@ HTML + fetch(), Node.js, Express, SQLite (better-sqlite3), express-session, bcry
 - No CSRF tokens (only the sameSite cookie), no HTTPS-only cookie, no password reset
 - No pagination or search
 - Printers cannot be renamed or deleted
-
-## AI tools and sources
-Claude (Anthropic) generated the initial code, tests and README.
