@@ -141,6 +141,10 @@ app.delete('/api/jobs/:id', requireAuth, (req, res) => {
   res.json({ message: 'Job deleted' });
 });
 
+app.use((req, res) => {
+  if (req.path.startsWith('/api/')) return res.status(404).json({ error: 'Not found' });
+  res.status(404).send('<h1>Page not found</h1><img src="https://http.cat/404" alt="404 cat"><p><a href="/">Back home</a></p>');
+});
 app.use((err, req, res, next) => {
   if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'Invalid JSON' });
   console.error(err.message);

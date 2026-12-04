@@ -13,6 +13,7 @@ button{padding:8px 14px;margin:6px 6px 0 0;cursor:pointer}ul{padding:0}[hidden]{
 <body>
 <h1>Print Job Tracker</h1>
 <p id="msg" role="status"></p>
+<img id="cat" alt="" hidden style="max-width:100%">
 <section id="auth">
 <form id="login"><h2>Sign in</h2>
 <label>Email<input name="email" type="email" required></label>
@@ -39,13 +40,19 @@ button{padding:8px 14px;margin:6px 6px 0 0;cursor:pointer}ul{padding:0}[hidden]{
 <script>
 const $ = id => document.getElementById(id);
 let editing = null;
-const say = t => $('msg').textContent = t;
+const say = t => { $('msg').textContent = t; $('cat').hidden = true; };
+function showCat(code) {
+  $('cat').src = 'https://http.cat/' + code;
+  $('cat').alt = 'Cat picture for HTTP status ' + code;
+  $('cat').hidden = false;
+}
 async function api(url, method = 'GET', body) {
   try {
     const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       say(data.error || 'Request failed (' + res.status + ')');
+      showCat(res.status);
       if (res.status === 401 && url !== '/api/login') show(null);
       return null;
     }
