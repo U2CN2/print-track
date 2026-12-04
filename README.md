@@ -2,7 +2,7 @@
 Keep track of your 3D print jobs, privately, across several printers.
 
 ## Team
-Adam (solo): all parts of the project.
+Adam [26170194]: all parts of the project.
 
 ## Features
 - Register, sign in, sign out
